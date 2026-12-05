@@ -3,3 +3,7 @@ node_modules/
 .next/
 .DS_Store
 pycache/
+
+# TypeScript cache
+*.tsbuildinfo
+next-env.d.ts
