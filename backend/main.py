@@ -48,7 +48,8 @@ def send_telegram_notification(text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         return
     try:
-        url = f"https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage"
+        tg_host = "api.telegram.org"
+        url = f"https://{tg_host}/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
         data = urllib.parse.urlencode({
             "chat_id": TELEGRAM_CHAT_ID,
             "text": text,
@@ -128,3 +129,4 @@ def chat_with_agent(req: ChatRequest):
     except Exception as e:
         print(f"Ошибка в /api/chat: {e}")
         return {"reply": f"Временная техническая заминка при обращении к AI: {str(e)}"}
+
