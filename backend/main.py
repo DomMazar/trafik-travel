@@ -26,8 +26,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
-        "https://vercel.app"
     ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -61,7 +61,11 @@ def send_telegram_notification(text: str):
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "supabase_connected": bool(SUPABASE_URL)}
+    return {
+        "status": "ok",
+        "supabase_connected": bool(SUPABASE_URL and SUPABASE_KEY),
+        "openai_connected": bool(openai_client)
+    }
 
 @app.get("/api/tours")
 def get_tours():
@@ -104,19 +108,23 @@ def chat_with_agent(req: ChatRequest):
     if not openai_client:
         return {"reply": "AI-консультант скоро подключится (нужно добавить ключ OpenAI в настройки сервера)."}
     
-    tours = supabase.table("tours").select("title, duration, price, short_description, schedules(id, start_date, total_seats, booked_seats, status)").eq("is_active", True).execute().data
-    kb = supabase.table("knowledge_base").select("topic, content").execute().data
+    try:
+        tours = supabase.table("tours").select("title, duration, price, short_description, schedules(id, start_date, total_seats, booked_seats, status)").eq("is_active", True).execute().data
+        kb = supabase.table("knowledge_base").select("topic, content").execute().data
 
-    system_prompt = f"""Ты дружелюбный AI-консультант авторских путешествий на комфортном микроавтобусе Renault Trafic.
+        system_prompt = f"""Ты дружелюбный AI-консультант авторских путешествий по Испании на комфортном микроавтобусе Renault Trafic (группы до 7 человек).
 Актуальные маршруты и расписание: {json.dumps(tours, ensure_ascii=False)}
 База знаний о поездках и авто: {json.dumps(kb, ensure_ascii=False)}
 Отвечай кратко, тепло и по делу. Помогай выбрать дату и маршрут."""
 
-    response = openai_client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": req.message}
-        ]
-    )
-    return {"reply": response.choices[0].message.content}
+        response = openai_client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": req.message}
+            ]
+        )
+        return {"reply": response.choices[0].message.content}
+    except Exception as e:
+        print(f"Ошибка в /api/chat: {e}")
+        return {"reply": f"Временная техническая заминка при обращении к AI: {str(e)}"}
